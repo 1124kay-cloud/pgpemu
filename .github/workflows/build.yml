@@ -7,18 +7,32 @@ jobs:
   build-nvs:
     runs-on: ubuntu-latest
     steps:
-      - name: Create NVS CSV
+      - name: Create and Verify NVS CSV
+        env:
+          CSV_DATA: ${{ secrets.PGP_NVS_CSV }}
         run: |
-          echo "${{ secrets.PGP_NVS_CSV }}" > secrets.csv
+          python3 -c '
+          import os
+          lines = [line.strip() for line in os.environ["CSV_DATA"].strip().splitlines() if line.strip()]
+          assert len(lines) == 6, f"줄 수 오류: {len(lines)}줄 (6줄이어야 함)"
+          with open("secrets.csv", "w", newline="\n") as f:
+              f.write("\n".join(lines) + "\n")
+          '
 
       - name: Generate nvs.bin with ESP-IDF
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v4.4.7
-          command: python $IDF_PATH/components/nvs_flash/nvs_partition_generator/nvs_partition_gen.py generate secrets.csv nvs.bin 0x6000
+          command: |
+            python $IDF_PATH/components/nvs_flash/nvs_partition_generator/nvs_partition_gen.py generate secrets.csv nvs.bin 0x6000
+            python3 -c '
+            data = open("nvs.bin", "rb").read()
+            assert b"pgpsecret_0" in data and b"dkey" in data, "nvs.bin에 키가 들어가지 않았습니다!"
+            print("검증 성공! 정상 nvs.bin 생성됨")
+            '
 
       - name: Upload nvs.bin
         uses: actions/upload-artifact@v4
         with:
-          name: esp32-nvs-bin
+          name: esp32-nvs-bin-verified
           path: nvs.bin
