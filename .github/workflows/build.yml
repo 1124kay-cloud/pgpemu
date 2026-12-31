@@ -1,4 +1,4 @@
-name: Build ESP32 Firmware (4 Conn Stable)
+name: Build ESP32 Firmware (4 Conn & Inspect)
 
 on:
   workflow_dispatch:
@@ -12,19 +12,15 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Patch sdkconfig & Source Code for 4 BLE Connections
+      - name: Patch sdkconfig & Print C Defines
         run: |
           python3 -c '
-          import glob, re
-
-          # 1. sdkconfig 패치 (4폰 동시 연결 설정)
           TARGET_CONN = "4"
           p = "pgpemu-esp32/sdkconfig"
           lines = open(p).read().splitlines()
           out = []
           keys = {
               "CONFIG_BTDM_CTRL_BLE_MAX_CONN": TARGET_CONN,
-              "CONFIG_BTDM_CTRL_BLE_MAX_CONN_EFF": TARGET_CONN,
               "CONFIG_BT_ACL_CONNECTIONS": TARGET_CONN,
               "CONFIG_BT_GATTS_MAX_SR_ATTRIBUTES": "80",
               "CONFIG_BT_BTC_TASK_STACK_SIZE": "4096",
@@ -44,19 +40,8 @@ jobs:
               if k not in seen:
                   out.append(f"{k}={v}")
           open(p, "w").write("\n".join(out) + "\n")
-
-          # 2. C 헤더/소스 내 하드코딩된 최대 연결 수 매크로 자동 동기화
-          for filepath in glob.glob("pgpemu-esp32/main/**/*.[ch]", recursive=True):
-              content = open(filepath, encoding="utf-8", errors="ignore").read()
-              new_content = re.sub(
-                  r"(#define\s+(?:MAX_CONNECTIONS|MAX_CONN|NUM_PROFILES|PROFILE_NUM)\s+)\d+",
-                  rf"\g<1>{TARGET_CONN}",
-                  content
-              )
-              if content != new_content:
-                  print(f"Patched macro in: {filepath}")
-                  open(filepath, "w", encoding="utf-8").write(new_content)
           '
+          grep -rn "#define" pgpemu-esp32/main/
 
       - name: Build with ESP-IDF
         uses: espressif/esp-idf-ci-action@v1
@@ -65,13 +50,11 @@ jobs:
           target: esp32
           path: pgpemu-esp32
           command: |
-            idf.py fullclean
             idf.py build
-            grep -E "CONFIG_(BTDM_CTRL_BLE_MAX_CONN|BT_ACL_CONNECTIONS)" build/config/sdkconfig.h
+            grep -E "CONFIG_(BTDM_CTRL_BLE_MAX_CONN|BT_ACL_CONNECTIONS|BT_GATTS_MAX_SR_ATTRIBUTES)" build/config/sdkconfig.h
 
       - name: Upload firmware binaries
         uses: actions/upload-artifact@v4
         with:
-          name: esp32-pgpemu-4conn-stable
+          name: esp32-pgpemu-4conn
           path: pgpemu-esp32/build/pgpemu.bin
-          
