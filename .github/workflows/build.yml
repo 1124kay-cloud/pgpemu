@@ -15,7 +15,7 @@ jobs:
       - name: Build with ESP-IDF
         uses: espressif/esp-idf-ci-action@v1
         with:
-          esp_idf_version: v5.1.4
+          esp_idf_version: v4.4.7
           target: esp32
           path: pgpemu-esp32
           command: idf.py build
