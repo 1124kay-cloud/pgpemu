@@ -17,6 +17,7 @@ jobs:
         with:
           esp_idf_version: v5.1.4
           target: esp32
+          path: pgpemu-esp32
           command: idf.py build
 
       - name: Upload firmware binaries
@@ -24,6 +25,6 @@ jobs:
         with:
           name: esp32-pgpemu-bins
           path: |
-            build/bootloader/bootloader.bin
-            build/partition_table/partition-table.bin
-            build/*.bin
+            pgpemu-esp32/build/bootloader/bootloader.bin
+            pgpemu-esp32/build/partition_table/partition-table.bin
+            pgpemu-esp32/build/*.bin
