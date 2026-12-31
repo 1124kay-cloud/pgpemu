@@ -14,7 +14,7 @@ jobs:
 
       - name: Set Max BLE Connections to 4
         run: |
-          rm -f pgpemu-esp32/sdkconfig
+          echo "" >> pgpemu-esp32/sdkconfig.defaults
           echo "CONFIG_BTDM_CTRL_BLE_MAX_CONN=4" >> pgpemu-esp32/sdkconfig.defaults
           echo "CONFIG_BT_ACL_CONNECTIONS=4" >> pgpemu-esp32/sdkconfig.defaults
 
