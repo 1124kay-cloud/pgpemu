@@ -12,11 +12,23 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Set Max BLE Connections to 4
+      - name: Patch sdkconfig to 4 BLE Connections
         run: |
-          echo "" >> pgpemu-esp32/sdkconfig.defaults
-          echo "CONFIG_BTDM_CTRL_BLE_MAX_CONN=4" >> pgpemu-esp32/sdkconfig.defaults
-          echo "CONFIG_BT_ACL_CONNECTIONS=4" >> pgpemu-esp32/sdkconfig.defaults
+          python3 -c '
+          p = "pgpemu-esp32/sdkconfig"
+          lines = open(p).read().splitlines()
+          out = []
+          for line in lines:
+              if line.startswith("CONFIG_BTDM_CTRL_BLE_MAX_CONN="):
+                  out.append("CONFIG_BTDM_CTRL_BLE_MAX_CONN=4")
+              elif line.startswith("CONFIG_BTDM_CTRL_BLE_MAX_CONN_EFF="):
+                  out.append("CONFIG_BTDM_CTRL_BLE_MAX_CONN_EFF=4")
+              elif line.startswith("CONFIG_BT_ACL_CONNECTIONS="):
+                  out.append("CONFIG_BT_ACL_CONNECTIONS=4")
+              else:
+                  out.append(line)
+          open(p, "w").write("\n".join(out) + "\n")
+          '
 
       - name: Build with ESP-IDF
         uses: espressif/esp-idf-ci-action@v1
@@ -24,10 +36,12 @@ jobs:
           esp_idf_version: v4.4.7
           target: esp32
           path: pgpemu-esp32
-          command: idf.py build
+          command: |
+            idf.py build
+            grep -E "CONFIG_(BTDM_CTRL_BLE_MAX_CONN|BT_ACL_CONNECTIONS)" build/config/sdkconfig.h
 
       - name: Upload firmware binaries
         uses: actions/upload-artifact@v4
         with:
-          name: esp32-pgpemu-4conn
+          name: esp32-pgpemu-4conn-real
           path: pgpemu-esp32/build/pgpemu.bin
