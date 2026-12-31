@@ -1,32 +1,33 @@
-name: Generate NVS Binary
+name: Build ESP32 Firmware (4 Conn)
 
 on:
   workflow_dispatch:
 
 jobs:
-  build-nvs:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Create and Verify NVS CSV
-        env:
-          CSV_DATA: ${{ secrets.PGP_NVS_CSV }}
-        run: |
-          python3 -c '
-          import os
-          lines = [line.strip() for line in os.environ["CSV_DATA"].strip().splitlines() if line.strip()]
-          assert len(lines) == 6, f"줄 수 오류: {len(lines)}줄 (6줄이어야 함)"
-          with open("secrets.csv", "w", newline="\n") as f:
-              f.write("\n".join(lines) + "\n")
-          '
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-      - name: Generate nvs.bin with ESP-IDF
+      - name: Set Max BLE Connections to 4
+        run: |
+          rm -f pgpemu-esp32/sdkconfig
+          echo "CONFIG_BTDM_CTRL_BLE_MAX_CONN=4" >> pgpemu-esp32/sdkconfig.defaults
+          echo "CONFIG_BT_ACL_CONNECTIONS=4" >> pgpemu-esp32/sdkconfig.defaults
+
+      - name: Build with ESP-IDF
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v4.4.7
-          command: python $IDF_PATH/components/nvs_flash/nvs_partition_generator/nvs_partition_gen.py generate secrets.csv nvs.bin 0x6000
+          target: esp32
+          path: pgpemu-esp32
+          command: idf.py build
 
-      - name: Upload nvs.bin
+      - name: Upload firmware binaries
         uses: actions/upload-artifact@v4
         with:
-          name: esp32-nvs-bin-verified
-          path: nvs.bin
+          name: esp32-pgpemu-4conn
+          path: pgpemu-esp32/build/pgpemu.bin
